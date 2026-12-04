@@ -93,4 +93,5 @@ cae00 8차 update-all 이 이 리포를 받는다 — **SignalForge main 을 c3e
 - [x] 시험 — 가짜 DB 로 갈래마다(카탈로그 하나 · 일부 · 둘 · 별칭 하나/둘 · 없음 · 여섯 줄 · 태깅 0) · PLM 객체 둘은 candidates · 프로젝트
       하나(제품 둘)는 exact. dev DB 표본 열일곱 — 'S25Ultra' · 'SM-S938B' · '폴드8' exact, '폴드' · '갤럭시' · '버즈' · '워치' ·
       'S25 vs 아이폰 16' candidates, '발열' none. MCP 시험 83 · test_keyword_match 33 통과
-- [ ] 커밋 · main · dev sf-mcp · 살아 있는 서버 확인 · push · 포털에 해시와 칸 이름
+- [x] 커밋 38555d4 · main 7b4f526 · dev sf-mcp 다시 띄움 · 살아 있는 서버 — '폴드8' exact GZF8, '폴드' candidates(다섯 · 잘림),
+      '발열' none · push · 포털에 해시와 칸 이름
