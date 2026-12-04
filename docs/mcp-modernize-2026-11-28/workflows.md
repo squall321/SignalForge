@@ -14,7 +14,8 @@
 
 ## 규칙 (guide.rules)
 
-- 제품 코드는 짐작하지 않는다 — `resolve_product_keyword` 로 확정해 `product_code` 로 넘긴다(표기마다 낱말 검색 건수가 크게 흔들린다).
+- 제품 코드는 짐작하지 않는다 — `resolve_product_keyword` 가 `match: exact` 로 확정한 코드를 `product_code` 로 넘긴다(표기마다
+  낱말 검색 건수가 크게 흔들린다). `candidates` 면 고르지 말고 사용자에게 묻고, `none` 이면 제품 범위 없이 찾는다.
 - 0건은 'VOC 없음' 이 아니다 — 결과의 `reason` · `notes` · `status` · `pipeline_status` 가 까닭(범위를 못 걸었다 · 태깅이 비었다 ·
   기간에 없다 · 결함 추출이 안 돌았다)을 준다.
 - 잘린 목록은 `truncated` 로 안다 — 전체 수를 말할 때는 `total` · `groups` 를 인용한다. `query_voc` 는 `next_cursor` 로 다음 쪽.

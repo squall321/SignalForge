@@ -79,3 +79,15 @@
 - **게이트웨이는 인자를 그대로 넘긴다** — 늘 붙는 여분 인자가 없어(확인함) 맞는 호출에 칸이 생기지 않는다.
 - **결과 꼴** — 객체에 ignored_args 칸, 글은 끝에 한 줄. compare_products 는 열쇠가 제품 코드라 섞으면 소비처가 'ignored_args'
   를 제품으로 돈다 — 로그만 남긴다. 구조 결과(structuredContent)에는 모델에 적힌 칸이라 늘 나오고 없으면 null 이다.
+
+## resolve_product_keyword 판정 — 결정 (2026-12-04)
+
+- **칸을 더하고 status 도 바로잡았다** — 포털은 status:"resolved" 를 읽는 소비처가 있으면 칸만 더해도 된다고 했다. 본 체크아웃 전부를
+  grep 했더니 이 도구의 결과 칸을 읽는 코드는 없다(포털 · 게이트웨이는 이름 · 입구 목록만, HWAXRisk 의 resolved_via 는 다른 계통).
+  그래서 match 를 더하고, 부분 일치에서 resolved 를 내던 것도 고쳤다 — 칸만 더하면 resolved_code 를 읽는 모델이 계속 첫 줄을 쓴다.
+- **exact 의 범위** — 허브 object_resolve 처럼 '말이 객체 하나로 정해지는가' 로 본다. PLM 프로젝트 하나가 제품 여럿으로 풀리는 것은
+  exact(객체 하나 — core_key, 제품은 resolved_codes), 과제 둘을 함께 준 것은 candidates. 이름 일부만 맞은 후보가 하나뿐이어도
+  candidates 다(확정 규칙에 걸리지 않았다).
+- **none 의 두 가지** — 후보가 아예 없거나, PLM 이 알아들었지만 이 서버 제품에 못 이은 것(reason in_core_no_local_data — 예전과 같다).
+- 시험 하나(test_non_product_keyword_resolves_to_none)는 부하가 높을 때(load 6.7) 건수 시간 상한에 걸려 keyword_hits 가 null 이
+  되어 한 번 실패했다 — 다시 돌리면 통과. 이번 변경과 무관한 예전 흔들림이다(건수 상한을 푸는 이웃 시험과 달리 상한을 그대로 둔다).

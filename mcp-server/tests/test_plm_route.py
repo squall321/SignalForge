@@ -256,3 +256,18 @@ def test_core_key_argument_that_cannot_be_resolved_stops_even_beside_other_scope
     r = asyncio.run(S.semantic_search_tool("발열", core_type="plm_project", core_key="PRJ-P9"))
     assert r["reason"] == "in_core_no_local_data" and r["core_key"] == {"type_slug": "plm_project", "key": "PRJ-P9"}
     assert any("넓히지 않고" in n for n in r["interpretation"]["notes"])
+
+
+def test_resolve_two_plm_objects_is_candidates_not_the_first(Q):
+    """과제 둘을 함께 주면 객체가 둘 — 하나로 정하지 않는다(포털 온톨로지 입구 — 판정은 exact · candidates · none)."""
+    out = asyncio.run(Q.resolve_product_keyword_tool("TK-C1 TK-C2"))
+    assert (out["match"], out["status"], out["resolved_code"]) == ("candidates", "candidates", None), out
+    assert {c["code"] for c in out["candidates"]} == {"GS25U", "GZF8U"} and "resolved_codes" not in out
+    assert "PLM 객체 2개" in out["note"]
+
+
+def test_resolve_one_plm_project_with_two_products_is_exact(Q):
+    out = asyncio.run(Q.resolve_product_keyword_tool("PRJ-P1"))
+    assert out["match"] == "exact" and out["resolved_codes"] == ["GS25U", "GZF8U"]
+    none = asyncio.run(Q.resolve_product_keyword_tool("PRJ-P9"))
+    assert none["match"] == "none" and none["reason"] == "in_core_no_local_data"
