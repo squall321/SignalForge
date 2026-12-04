@@ -292,7 +292,7 @@ _RESOLVE_SQL = text("""
       )
     GROUP BY p.code, p.name_en, p.name_ko, p.brand, p.category
     ORDER BY exact DESC, count(v.id) DESC
-    LIMIT 5
+    LIMIT 6
 """)
 
 
@@ -328,19 +328,20 @@ def _plm_caution_for(keyword: str, codes: List[str]) -> Optional[dict]:
     return _O.plm_caution(plm, codes, it.norm, it.plm_tasks, it.plm_projects)
 
 
-def _plm_resolve(keyword: str) -> Tuple[dict, List[str]]:
-    """키워드를 PLM 거울로 푼다(SFO-1) — (푼 길, 제품 코드). 프로젝트 key · 옛 key · 이름, 과제코드 · 과제명, 개발모델명 ·
-    모델코드 → 개발모델 → 모델코드 사전 → 제품. 거울이 없거나 PLM 말이 아니면 ({}, [])."""
+def _plm_resolve(keyword: str) -> Tuple[dict, List[str], int]:
+    """키워드를 PLM 거울로 푼다(SFO-1) — (푼 길, 제품 코드, 알아들은 PLM 객체 수). 프로젝트 key · 옛 key · 이름, 과제코드 ·
+    과제명, 개발모델명 · 모델코드 → 개발모델 → 모델코드 사전 → 제품. 거울이 없거나 PLM 말이 아니면 ({}, [], 0)."""
     try:
         import ontology as _O                     # ontology 가 /crawler 경로를 잡는다
         from base import plm_mirror as _P
     except Exception:  # noqa: BLE001
-        return {}, []
+        return {}, [], 0
     plm = _P.mirror()
     if not plm:
-        return {}, []
+        return {}, [], 0
     it = _O.interpret(keyword, plm=plm)
-    return _O.core_route(it), list(dict.fromkeys(c for m in it.plm_matches for c in m["products"]))
+    return (_O.core_route(it), list(dict.fromkeys(c for m in it.plm_matches for c in m["products"])),
+            len(it.plm_matches))
 
 
 def _name_route(keyword: str, code: str, via: str) -> dict:
@@ -409,11 +410,12 @@ async def resolve_product_keyword_tool(keyword: str) -> dict:
     kw_clause, kw_params, used_match = _keyword_clause(keyword)
     _nk = _norm_name(keyword)
     via = "catalog_name"
-    route, plm_codes, plm_found = {}, [], []
+    route, plm_codes, plm_found, alias, plm_objects = {}, [], [], [], 0
     async with get_db_session() as db:
         matches = [dict(r) for r in (await db.execute(
             _RESOLVE_SQL, {"k": _nk, "klike": f"%{_nk}%"})).mappings().all()]
-        if not matches or not matches[0]["exact"]:
+        n_exact = sum(1 for m in matches if m["exact"])
+        if not n_exact:
             # 카탈로그 이름에 없거나 부분일치뿐이면 태깅과 같은 별칭 사전으로 다시 본다(SG-04)
             codes = _matcher_codes(keyword)
             if codes:
@@ -423,10 +425,10 @@ async def resolve_product_keyword_tool(keyword: str) -> dict:
                 if alias:
                     matches = alias + [m for m in matches if m["code"] not in found]
                     via = "alias"
-        if via != "alias" and (not matches or not matches[0]["exact"]):
+        if via != "alias" and not n_exact:
             # 그래도 없으면 PLM 거울로 — 프로젝트 · 과제 · 개발모델 → 제품(SFO-1). 예전에는 PLM 을 주의에만 써서
             # 프로젝트 key · 과제코드도 no_catalog_match 였다(11-24 실측)
-            route, plm_codes = _plm_resolve(keyword)
+            route, plm_codes, plm_objects = _plm_resolve(keyword)
             if plm_codes:
                 found = {r["code"]: dict(r) for r in (await db.execute(
                     _BY_CODES_SQL, {"codes": plm_codes})).mappings().all()}
@@ -436,26 +438,37 @@ async def resolve_product_keyword_tool(keyword: str) -> dict:
                     via = "plm"
         kw_count, kw_exact = await _keyword_hits(db, kw_clause, kw_params)
 
-    best = matches[0] if matches else None
-    if route and via == "catalog_name" and best and not best["exact"]:
-        best = None                                     # PLM 이 알아들은 말 — 이름 부분일치는 답이 아니다(후보로만)
+    # 판정 세 갈래(포털 온톨로지 입구 — 정본 허브 object_resolve 와 같은 꼴). exact 는 하나로 확정된 것 — 카탈로그 이름 ·
+    # 코드가 꼭 하나와 같거나, 별칭 사전이 제품 하나를 짚거나, PLM 이 객체 하나를 알아들었다(그 객체의 제품은 여럿일 수
+    # 있다 — resolved_codes). candidates 는 여럿이거나 이름 일부만 맞은 것 — 고르지 않고 후보만 준다(예전에는 부분 일치의
+    # 첫 줄을 resolved 로 냈다). none 은 후보가 없거나, PLM 이 알아들었지만 이 서버 제품에 못 이은 것(reason)이다
+    if ((via == "catalog_name" and n_exact == 1) or (via == "alias" and len(alias) == 1)
+            or (via == "plm" and plm_objects == 1)):
+        match = "exact"
+    elif matches and not (route and via == "catalog_name"):
+        match = "candidates"
+    else:
+        match = "none"
+    best = matches[0] if match == "exact" else None
     if best and via != "plm":
         route = _name_route(keyword, best["code"], via)   # 카탈로그 · 별칭으로 푼 것도 푼 길 칸을 싣는다(SFO-3)
     hits_txt = (f"{kw_count:,}건" if kw_exact else f"약 {kw_count:,}건(시간 상한을 넘겨 {_SAMPLE_PCT}% 표본으로 어림)"
                 if kw_count is not None else "건수 미상(시간 상한 안에 세지 못함)")
     out = {
         "keyword": keyword,
+        "match": match,
         "match_mode": used_match,
         "keyword_hits": kw_count,
         "keyword_hits_exact": kw_exact,
         "candidates": matches[:5],
+        "candidates_truncated": len(matches) > 5,
         "resolved_code": best["code"] if best else None,
         "resolved_via": via if best else None,
         "tagged_count": best["tagged_count"] if best else None,
-        "status": "resolved" if best else "no_catalog_match",
+        "status": "resolved" if best else ("candidates" if match == "candidates" else "no_catalog_match"),
         **route,
     }
-    plm_codes_out = [m["code"] for m in plm_found] if via == "plm" else []
+    plm_codes_out = [m["code"] for m in plm_found] if via == "plm" and best else []
     if plm_codes_out:
         out["resolved_codes"] = plm_codes_out           # 프로젝트 하나가 제품 여럿으로 풀린다 — candidates 는 5개까지
     caution = _plm_caution_for(keyword, plm_codes_out or [best["code"]]) if best else None
@@ -478,6 +491,15 @@ async def resolve_product_keyword_tool(keyword: str) -> dict:
             f"키워드 검색 {hits_txt} vs 제품 태깅 {best['tagged_count']:,}건{gap}. 제품 단위 질문이면 "
             f"search_voc(product_code='{best['code']}') 또는 제품 축 통계를 쓰는 것이 "
             f"표기에 흔들리지 않는다."
+        )
+    elif match == "candidates":
+        shown = ", ".join(f"{m['code']}({m.get('name_ko') or m.get('name_en') or '-'})" for m in matches[:5])
+        why = {"alias": "별칭 사전이 제품 여럿을 짚었다", "plm": f"PLM 객체 {plm_objects}개를 알아들었다"}.get(
+            via, "카탈로그 이름이 여럿과 같거나 이름 일부만 맞았다")
+        out["note"] = (
+            f"'{keyword}' 는 제품 하나로 정해지지 않는다({why}) — 후보 {shown}"
+            + (" 외" if len(matches) > 5 else "") + ". 고르지 않았다 — 사용자에게 묻거나 후보의 코드를 "
+            f"product_code 로 넘긴다. 일반 키워드로 보면 {used_match} 경로로 {hits_txt}이다."
         )
     elif route:
         # PLM 이 알아들었지만 이 서버의 제품에 못 이었다 — 넓혀 짐작하지 않고 까닭을 준다(SFO-1, ODB find_job 꼴)

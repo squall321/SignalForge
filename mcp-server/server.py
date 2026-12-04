@@ -288,7 +288,8 @@ _GUIDE = {
          "steps": ["get_ontology", "resolve_product_keyword", "search_voc"]},
     ],
     "rules": [
-        "제품 코드는 짐작하지 않는다 — resolve_product_keyword 로 확정해 product_code 로 넘긴다",
+        "제품 코드는 짐작하지 않는다 — resolve_product_keyword 가 match exact 로 확정한 코드를 product_code 로 넘기고, "
+        "candidates 면 고르지 말고 사용자에게 묻는다",
         "0건은 'VOC 없음' 이 아니다 — 결과의 reason · notes · status · pipeline_status 가 까닭을 준다",
         "잘린 목록은 truncated 로 안다 — 전체 수를 말할 때는 total · groups 를 인용한다",
         "category 는 도구마다 뜻이 다르다 — query_voc · compare_products 는 VOC 주제, 통계 · 결함 도구는 기기 종류",
@@ -507,13 +508,15 @@ async def resolve_product_keyword(keyword: Annotated[str, Field(min_length=1)]) 
     표기('S25 Ultra' · 'S25Ultra' · '갤럭시 S25 울트라')에 따라 건수가 크게 흔들립니다. 세대 · 형제 모델은
     get_ontology('<코드>'), 출시 후 추이는 get_product_timeline · lifecycle_compare 를 씁니다.
 
-    찾는 차례 — 카탈로그 이름 · 코드 → 태깅과 같은 별칭 사전 → PLM 거울(연결된 서버 — 프로젝트 key · 옛 key · 이름, 과제코드 ·
-    과제명, 개발모델명 → 모델코드 → 제품).
-    돌려주는 꼴 — resolved_code · resolved_via(catalog_name | alias | plm) · tagged_count(대표 제품으로 붙은 글 수) ·
-    keyword_hits(낱말 검색 건수 — 시간 상한을 넘기면 표본 어림이고 keyword_hits_exact 가 false) · candidates(최대 5) ·
-    status(resolved | no_catalog_match | no_tagged_records) · note, 푼 길 core_key{type_slug, key} · matched_by · via ·
-    resolutions. PLM 으로 풀면 resolved_codes(제품 전부), PLM 이 알아들었지만 이 서버의 제품에 못 이으면 reason
-    in_core_no_local_data 와 core_unresolved 입니다.
+    판정 match — exact(하나로 확정 · resolved_code), candidates(여럿이거나 이름 일부만 맞음 — 고르지 않고 candidates 만 준다,
+    사용자에게 묻거나 코드를 골라 다시 부른다), none(없다). 찾는 차례 — 카탈로그 이름 · 코드(꼭 같아야 exact) → 태깅과 같은
+    별칭 사전(제품 하나를 짚어야 exact) → PLM 거울(연결된 서버 — 프로젝트 key · 옛 key · 이름, 과제코드 · 과제명,
+    개발모델명 → 모델코드 → 제품. 객체 하나를 알아들어야 exact, 그 제품 전부는 resolved_codes).
+    돌려주는 꼴 — match · status(resolved | candidates | no_catalog_match | no_tagged_records) · resolved_code ·
+    resolved_via(catalog_name | alias | plm) · tagged_count(대표 제품으로 붙은 글 수) · keyword_hits(낱말 검색 건수 — 시간 상한을
+    넘기면 표본 어림이고 keyword_hits_exact 가 false) · candidates(최대 5, candidates_truncated) · note, 푼 길
+    core_key{type_slug, key} · matched_by · via · resolutions. PLM 이 알아들었지만 이 서버의 제품에 못 이으면 none 과 reason
+    in_core_no_local_data · core_unresolved 입니다.
 
     Args:
         keyword: 제품명 · 별칭 · 코드 · 모델코드 중 아무것(예: 'S25 울트라' · 'Galaxy Z Fold8' · 'GZF8' · 'SM-S938B')

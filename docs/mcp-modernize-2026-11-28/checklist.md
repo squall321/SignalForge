@@ -78,3 +78,19 @@ cae00 8차 update-all 이 이 리포를 받는다 — **SignalForge main 을 c3e
 - [x] 풀리면 — 이 가지(hold-8th)를 main 에 병합해 올린다.
 - **풀림(2026-11-30)** — 포털 71: cae00 이 이번 주에는 업데이트하지 않는다(사용자). 평소대로 진행하고, 업데이트 날이 정해지면
   포털이 그 전에 다시 건다. 고정 동안 main 은 c3ef92c 그대로였다.
+
+## resolve_product_keyword 판정 세 갈래 (2026-12-04, 포털 71 — 온톨로지 입구 PLAN §9 · §11)
+
+예전에는 이름이 일부만 맞아도 후보의 첫 줄을 status resolved 로 냈다('폴드' · '갤럭시' 가 제품 하나로 말없이 골라졌다). 포털 온톨로지
+입구(ontology_lookup · 챗 고정 몫)가 이 도구를 판정 입구로 쓰려면 정본 허브 object_resolve 처럼 세 갈래를 가려야 한다.
+
+- [x] 결과에 `match` — exact(하나로 확정) | candidates(여럿이거나 이름 일부만 — 고르지 않는다) | none(없다). status 에 candidates 를
+      더하고(resolved | candidates | no_catalog_match | no_tagged_records), candidates 면 resolved_code · resolved_via 는 null
+- [x] exact 의 조건 — 카탈로그 이름 · 코드가 꼭 하나와 같다 · 별칭 사전이 제품 하나를 짚는다 · PLM 이 객체 하나를 알아들었다(그 제품
+      여럿은 resolved_codes). 찾는 차례는 그대로(카탈로그 → 별칭 → PLM)
+- [x] `candidates_truncated`(후보가 다섯보다 많다 — 질의를 여섯 줄로), note 에 후보 코드와 「고르지 않았다 — 묻는다」
+- [x] 결과 모델 · 도구 설명 · guide 규칙 · workflows.md
+- [x] 시험 — 가짜 DB 로 갈래마다(카탈로그 하나 · 일부 · 둘 · 별칭 하나/둘 · 없음 · 여섯 줄 · 태깅 0) · PLM 객체 둘은 candidates · 프로젝트
+      하나(제품 둘)는 exact. dev DB 표본 열일곱 — 'S25Ultra' · 'SM-S938B' · '폴드8' exact, '폴드' · '갤럭시' · '버즈' · '워치' ·
+      'S25 vs 아이폰 16' candidates, '발열' none. MCP 시험 83 · test_keyword_match 33 통과
+- [ ] 커밋 · main · dev sf-mcp · 살아 있는 서버 확인 · push · 포털에 해시와 칸 이름

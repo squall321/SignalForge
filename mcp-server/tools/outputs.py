@@ -188,15 +188,18 @@ class _Candidate(_Out):
 
 class ResolveOut(_Result):
     keyword: Optional[str] = None
+    match: Optional[str] = Field(None, description="판정 — exact(제품 하나로 확정) | candidates(여럿이거나 이름 일부만 맞음 — "
+                                                   "고르지 않았다, candidates 를 보고 묻는다) | none(없다)")
     match_mode: Optional[str] = None
     keyword_hits: Optional[int] = Field(None, description="낱말 검색 건수 — 시간 상한을 넘기면 어림(keyword_hits_exact=false) 또는 null")
     keyword_hits_exact: Optional[bool] = None
     candidates: list[_Candidate] = Field(default_factory=list, description="후보 제품(최대 5)")
+    candidates_truncated: Optional[bool] = Field(None, description="후보가 다섯보다 많아 잘렸는가")
     resolved_code: Optional[str] = None
     resolved_via: Optional[str] = Field(None, description="catalog_name | alias | plm")
     resolved_codes: Optional[list[str]] = Field(None, description="PLM 으로 푼 제품 전부(프로젝트 하나 → 제품 여럿)")
     tagged_count: Optional[int] = None
-    status: Optional[str] = Field(None, description="resolved | no_catalog_match | no_tagged_records")
+    status: Optional[str] = Field(None, description="resolved | candidates | no_catalog_match | no_tagged_records(확정했지만 태깅 0)")
     note: Optional[str] = None
     core_key: Optional[dict[str, Any]] = Field(None, description="{type_slug, key} — 코어 객체가 없으면 null")
     matched_by: Optional[str] = None
