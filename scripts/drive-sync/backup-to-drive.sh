@@ -10,6 +10,20 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_drive_common.sh"
 
 require_rclone
 
+# 30분 동기화(scripts/sync-to-drive.sh)와 같은 push 락을 쥔다. 매일 백업 크론(30 4)과 동기화 크론(*/30)이 04:30 같은 초에
+# 함께 돌면 같은 이름의 덤프 · .sha256 · 복원 가이드가 Drive 에 둘씩 올라(Drive 는 한 폴더에 같은 이름을 허용한다) 검증
+# (verify-backup.sh 의 rclone cat)이 해시 두 줄을 읽고 sha256_missing_or_invalid 로 실패했다(2026-11 ~ 12, 열하루 중 아흐레).
+# 동기화가 이 스크립트를 부를 때는 이미 락을 쥐고 SF_LOCK_KIND=push 를 물려준다 — 그때 다시 잡으면 제 부모와 부딪힌다.
+# 혼자 돌 때 락이 차 있으면 동기화가 같은 백업을 하고 있는 것이라 건너뛴다(한도 30분 — 덤프 · 올리기는 4 ~ 6분).
+if [[ "${SF_LOCK_KIND:-}" != "push" ]]; then
+  # shellcheck source=../_lock_helper.sh
+  source "$DS_DIR/../_lock_helper.sh"
+  if ! sf_lock_acquire push 1800; then
+    echo "[SKIP] 30분 동기화가 같은 백업을 하고 있다 — 이번 백업은 건너뛴다"
+    exit 0
+  fi
+fi
+
 DUMP_FILE="$PROJ_DUMP_DIR/$(dump_name)"
 SUM_FILE="${DUMP_FILE}.sha256"
 
